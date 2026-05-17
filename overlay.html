@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>League Death Workout Overlay</title>
+<style>
+  /* ── Fonts ─────────────────────────────────────────────────────── */
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;700&display=swap');
+
+  /* ── Base — transparent so gameplay shows through in OBS ───────── */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: transparent;
+    font-family: 'Barlow Condensed', sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── Main counter panel ────────────────────────────────────────── */
+  .panel {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    width: 300px;
+    background: linear-gradient(145deg, #12101a 0%, #1c1726 100%);
+    border: 2px solid #c8aa6e;            /* league-gold accent */
+    border-radius: 4px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    background: #c8aa6e;
+    color: #12101a;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 6px;
+  }
+
+  /* ── Death count — the big number ──────────────────────────────── */
+  .death-block {
+    text-align: center;
+    padding: 14px 0 6px;
+  }
+  .death-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    letter-spacing: 3px;
+    color: #8a7a55;
+  }
+  .death-count {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 76px;
+    line-height: 0.9;
+    color: #ff4655;                       /* league-red */
+    text-shadow: 0 0 18px rgba(255,70,85,0.5);
+  }
+
+  /* punchy scale animation when a death lands */
+  .death-count.hit {
+    animation: punch 0.5s ease-out;
+  }
+  @keyframes punch {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(1.4); color: #fff; }
+    100% { transform: scale(1); }
+  }
+
+  /* ── Exercise tally ────────────────────────────────────────────── */
+  .exercises {
+    padding: 8px 16px 14px;
+  }
+  .exercise-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(200,170,110,0.15);
+  }
+  .exercise-row:last-child { border-bottom: none; }
+  .exercise-name {
+    font-size: 17px;
+    font-weight: 500;
+    color: #d8d2c2;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .exercise-reps {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    color: #c8aa6e;
+  }
+
+  /* ── Backflip alert banner ─────────────────────────────────────── */
+  .backflip-alert {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%) scale(0);
+    background: #ff4655;
+    color: #fff;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 44px;
+    letter-spacing: 3px;
+    padding: 28px 56px;
+    border-radius: 6px;
+    box-shadow: 0 0 60px rgba(255,70,85,0.8);
+    text-align: center;
+  }
+  .backflip-alert.show {
+    animation: slam 3.5s ease-out forwards;
+  }
+  @keyframes slam {
+    0%   { transform: translate(-50%,-50%) scale(0) rotate(-8deg); }
+    12%  { transform: translate(-50%,-50%) scale(1.1) rotate(3deg); }
+    20%  { transform: translate(-50%,-50%) scale(1) rotate(0); }
+    85%  { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(1); opacity: 0; }
+  }
+
+  /* ── End-of-game summary ───────────────────────────────────────── */
+  .summary {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    width: 420px;
+    background: linear-gradient(145deg, #12101a, #1c1726);
+    border: 2px solid #c8aa6e;
+    border-radius: 6px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.8);
+    display: none;
+  }
+  .summary.show { display: block; }
+  .summary-header {
+    background: #c8aa6e;
+    color: #12101a;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 30px;
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 10px;
+  }
+  .summary-body { padding: 20px 28px; }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(200,170,110,0.15);
+  }
+  .summary-row .name {
+    font-size: 21px; color: #d8d2c2;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .summary-row .val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px; color: #c8aa6e;
+  }
+
+  /* ── Status dot — shows if connected to a game ─────────────────── */
+  .status {
+    position: fixed;
+    bottom: 16px; right: 24px;
+    font-size: 13px;
+    color: #8a7a55;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Main live counter -->
+  <div class="panel">
+    <div class="panel-header">DEATH WORKOUT</div>
+    <div class="death-block">
+      <div class="death-label">DEATHS</div>
+      <div class="death-count" id="deathCount">0</div>
+    </div>
+    <div class="exercises" id="exercises"></div>
+  </div>
+
+  <!-- Backflip milestone alert -->
+  <div class="backflip-alert" id="backflipAlert"></div>
+
+  <!-- End of game summary -->
+  <div class="summary" id="summary">
+    <div class="summary-header">GAME OVER — YOU OWE</div>
+    <div class="summary-body" id="summaryBody"></div>
+  </div>
+
+  <!-- Connection status -->
+  <div class="status" id="status">connecting...</div>
+
+<script>
+  // ── Element references ─────────────────────────────────────────
+  const deathCountEl = document.getElementById('deathCount');
+  const exercisesEl  = document.getElementById('exercises');
+  const backflipEl   = document.getElementById('backflipAlert');
+  const summaryEl    = document.getElementById('summary');
+  const summaryBody  = document.getElementById('summaryBody');
+  const statusEl     = document.getElementById('status');
+
+  // Nice display names for the exercises
+  const EXERCISE_NAMES = {
+    pushups:        'Push-ups',
+    situps:         'Sit-ups',
+    jumping_jacks:  'Jumping Jacks',
+  };
+
+  // ── Render the exercise tally ──────────────────────────────────
+  function renderExercises(reps) {
+    exercisesEl.innerHTML = '';
+    for (const [key, value] of Object.entries(reps)) {
+      const row = document.createElement('div');
+      row.className = 'exercise-row';
+      row.innerHTML = `
+        <span class="exercise-name">${EXERCISE_NAMES[key] || key}</span>
+        <span class="exercise-reps">${value}</span>`;
+      exercisesEl.appendChild(row);
+    }
+  }
+
+  // ── Update the death count, with punch animation ───────────────
+  function updateDeaths(state, animate) {
+    deathCountEl.textContent = state.deaths;
+    renderExercises(state.reps);
+    if (animate) {
+      deathCountEl.classList.remove('hit');
+      void deathCountEl.offsetWidth;       // force reflow to restart anim
+      deathCountEl.classList.add('hit');
+    }
+  }
+
+  // ── Play a random death sound ──────────────────────────────────
+  function playRandomSound(soundList) {
+    if (!soundList || soundList.length === 0) return;
+    const file = soundList[Math.floor(Math.random() * soundList.length)];
+    const audio = new Audio('/sounds/' + file);
+    audio.volume = 0.7;
+    audio.play().catch(() => {});          // ignore autoplay blocks
+  }
+
+  function playSound(file) {
+    if (!file) return;
+    const audio = new Audio('/sounds/' + file);
+    audio.volume = 0.8;
+    audio.play().catch(() => {});
+  }
+
+  // ── Show the backflip alert ────────────────────────────────────
+  function showBackflip(message) {
+    backflipEl.textContent = message;
+    backflipEl.classList.remove('show');
+    void backflipEl.offsetWidth;
+    backflipEl.classList.add('show');
+  }
+
+  // ── Show the end-of-game summary ───────────────────────────────
+  function showSummary(state) {
+    summaryBody.innerHTML = '';
+
+    for (const [key, value] of Object.entries(state.reps)) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      row.innerHTML = `
+        <span class="name">${EXERCISE_NAMES[key] || key}</span>
+        <span class="val">${value}</span>`;
+      summaryBody.appendChild(row);
+    }
+
+    if (state.backflip) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      row.innerHTML = `
+        <span class="name" style="color:#ff4655">Backflip</span>
+        <span class="val" style="color:#ff4655">YES</span>`;
+      summaryBody.appendChild(row);
+    }
+
+    summaryEl.classList.add('show');
+    // Hide the summary after 15 seconds
+    setTimeout(() => summaryEl.classList.remove('show'), 15000);
+  }
+
+  // ── Websocket connection to the backend ────────────────────────
+  function connect() {
+    const ws = new WebSocket('ws://localhost:8080/ws');
+
+    ws.onopen = () => {
+      statusEl.textContent = 'connected';
+      statusEl.style.color = '#5a8a3a';
+    };
+
+    ws.onclose = () => {
+      statusEl.textContent = 'reconnecting...';
+      statusEl.style.color = '#8a5a3a';
+      // Try to reconnect after 3 seconds
+      setTimeout(connect, 3000);
+    };
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+
+      if (msg.type === 'sync') {
+        updateDeaths(msg.state, false);
+      }
+      else if (msg.type === 'death') {
+        updateDeaths(msg.state, true);
+        playRandomSound(msg.sounds);
+        summaryEl.classList.remove('show');
+      }
+      else if (msg.type === 'backflip') {
+        showBackflip(msg.message);
+        playSound(msg.sound);
+      }
+      else if (msg.type === 'game_end') {
+        showSummary(msg.state);
+      }
+    };
+  }
+
+  connect();
+</script>
+</body>
+</html>
