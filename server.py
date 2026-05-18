@@ -40,6 +40,8 @@ class GameState:
         self.deaths = 0
         self.in_game = False
         self.backflip_triggered = False
+        self.test_mode = False
+        
 
     def to_dict(self):
         """Package current state for sending to the overlay."""
@@ -76,6 +78,25 @@ def fetch_league_data(url: str):
         # No game running, or League not open — this is normal
         return None
 
+async def test_death_handler(request):
+    """Hit this URL to simulate a death — for testing only."""
+    from config import DEATH_SOUNDS, REPS_PER_DEATH
+    state.deaths += 1
+    state.in_game = True
+    state.test_mode = True
+    reps = {k: state.deaths * v for k, v in REPS_PER_DEATH.items()}
+    await broadcast({
+        "type": "death",
+        "new_deaths": 1,
+        "state": {
+            "deaths": state.deaths,
+            "in_game": True,
+            "reps": reps,
+            "backflip": state.deaths >= 50,
+        },
+        "sounds": DEATH_SOUNDS,
+    })
+    return web.Response(text=f"Death simulated. Total: {state.deaths}")
 
 async def broadcast(message: dict):
     """Send a message to every connected overlay browser."""
@@ -101,7 +122,7 @@ async def poll_league():
 
         if scores is None:
             # No active game
-            if state.in_game:
+            if state.in_game and not state.test_mode:
                 # Game just ended — send the summary
                 print(f"Game ended. Final deaths: {state.deaths}")
                 await broadcast({
@@ -206,7 +227,7 @@ def main():
     print(f"\nLeague Death Workout Overlay")
     print(f"Overlay running at: http://localhost:{SERVER_PORT}")
     print(f"Add that URL as a Browser Source in OBS.\n")
-
+    app.router.add_get('/test-death', test_death_handler)  # For testing without League
     web.run_app(app, port=SERVER_PORT)
 
 
